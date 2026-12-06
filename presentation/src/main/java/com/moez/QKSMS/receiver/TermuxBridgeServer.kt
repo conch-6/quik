@@ -53,7 +53,7 @@ class TermuxBridgeServer @Inject constructor() {
                 // runs under exactly this uid. Unrelated apps do not.
                 val myUid = appContext.applicationInfo.uid
                 Timber.i("TermuxBridge listening on $LISTEN_ADDRESS (uid=$myUid)")
-                while (!server.isClosed) {
+                while (true) {
                     handle(appContext, myUid, server.accept())
                 }
             } catch (e: Throwable) {
