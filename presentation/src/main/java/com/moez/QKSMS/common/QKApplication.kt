@@ -42,6 +42,7 @@ import dev.octoshrimpy.quik.interactor.SpeakThreads
 import dev.octoshrimpy.quik.manager.ReferralManager
 import dev.octoshrimpy.quik.migration.QkMigration
 import dev.octoshrimpy.quik.migration.QkRealmMigration
+import dev.octoshrimpy.quik.receiver.TermuxBridgeServer
 import dev.octoshrimpy.quik.util.NightModeManager
 import dev.octoshrimpy.quik.worker.HousekeepingWorker
 import io.realm.Realm
@@ -77,6 +78,9 @@ class QKApplication : Application(), HasActivityInjector, HasBroadcastReceiverIn
     lateinit var referralManager: ReferralManager
     @Inject
     lateinit var workerFactory: WorkerFactory
+
+    @Inject
+    lateinit var termuxBridgeServer: TermuxBridgeServer
 
     override fun onCreate() {
         super.onCreate()
@@ -134,6 +138,9 @@ class QKApplication : Application(), HasActivityInjector, HasBroadcastReceiverIn
 
         // register, or re-register, housekeeping work manager
         HousekeepingWorker.register(applicationContext)
+
+        // start the resident Termux bridge socket server
+        termuxBridgeServer.start(this)
     }
 
     override fun activityInjector(): AndroidInjector<Activity> {

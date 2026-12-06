@@ -174,13 +174,6 @@
         <receiver android:name=".receiver.RemoteMessagingReceiver" />
         <receiver android:name=".receiver.NightModeReceiver" />
         <receiver
-            android:name=".receiver.TermuxBridgeReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="${applicationId}.action.TERMUX" />
-            </intent-filter>
-        </receiver>
-        <receiver
             android:name=".receiver.SmsProviderChangedReceiver"
             android:exported="true">
             <intent-filter>
