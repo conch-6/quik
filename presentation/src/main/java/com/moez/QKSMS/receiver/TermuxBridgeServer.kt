@@ -1,19 +1,19 @@
 /*
  * Termux bridge server for QUIK.
  *
- * Mirrors Termux:API's primary channel: a resident LocalServerSocket that the
- * Termux side connects to directly with socat. No broadcasts, no Termux:API,
- * no root, no signature match. The command set matches the old broadcast
- * receiver (ping / mute / unmute / mute_status / list / delete).
+ * Uses a loopback TCP socket (127.0.0.1) instead of an abstract LocalSocket:
+ * Android SELinux forbids two unrelated normal apps from connecting to each
+ * other's abstract unix sockets ("Permission denied"), so the Termux:API-style
+ * LocalServerSocket cannot work for third-party apps. A TCP socket bound to
+ * loopback has no such restriction and stays entirely on-device.
  *
  * Protocol: one command line terminated by '\n'; the JSON result is written
  * back on the same connection and the connection is closed to signal "done".
+ * Every command must be prefixed with a shared token: "<token> <command> ..."
  */
 package dev.octoshrimpy.quik.receiver
 
 import android.content.Context
-import android.net.LocalServerSocket
-import android.net.LocalSocket
 import dev.octoshrimpy.quik.interactor.DeleteMessages
 import dev.octoshrimpy.quik.model.Message
 import dev.octoshrimpy.quik.util.Preferences
@@ -22,6 +22,8 @@ import io.realm.Sort
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -38,17 +40,12 @@ class TermuxBridgeServer @Inject constructor() {
     fun start(context: Context) {
         val appContext = context.applicationContext
         Thread {
-            val termuxUid = try {
-                appContext.packageManager.getApplicationInfo(TERMUX_PACKAGE, 0).uid
-            } catch (e: Throwable) {
-                Timber.w(e, "Termux not installed, TermuxBridge disabled")
-                return@Thread
-            }
             try {
-                val server = LocalServerSocket(LISTEN_ADDRESS)
-                Timber.i("TermuxBridge listening on $LISTEN_ADDRESS")
-                while (true) {
-                    handle(appContext, termuxUid, server.accept())
+                // Bind only to loopback: reachable on-device, never from the network.
+                val server = ServerSocket(PORT, 64, InetAddress.getByName("127.0.0.1"))
+                Timber.i("TermuxBridge listening on 127.0.0.1:$PORT")
+                while (!server.isClosed) {
+                    handle(appContext, server.accept())
                 }
             } catch (e: Throwable) {
                 Timber.w(e, "TermuxBridge server stopped")
@@ -56,12 +53,10 @@ class TermuxBridgeServer @Inject constructor() {
         }.apply { isDaemon = true }.start()
     }
 
-    private fun handle(context: Context, termuxUid: Int, conn: LocalSocket) {
+    private fun handle(context: Context, conn: java.net.Socket) {
         try {
             conn.use { c ->
-                // Security: only accept connections from Termux's uid
-                if (c.peerCredentials.uid != termuxUid) return
-                val input = c.inputStream
+                val input = c.getInputStream()
                 val out = c.outputStream
 
                 val sb = StringBuilder()
@@ -70,8 +65,13 @@ class TermuxBridgeServer @Inject constructor() {
                     if (b == -1 || b == NEWLINE) break
                     sb.append(b.toChar())
                 }
-                val cmd = sb.toString().trim()
-                val result = doCommand(cmd)
+                val line = sb.toString().trim()
+                val argv = line.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                val result = if (argv.isEmpty() || argv[0] != TOKEN) {
+                    errorJson("bad token")
+                } else {
+                    doCommand(argv.drop(1))
+                }
                 out.write(result.toByteArray(Charsets.UTF_8))
                 out.flush()
             }
@@ -80,9 +80,7 @@ class TermuxBridgeServer @Inject constructor() {
         }
     }
 
-    private fun doCommand(cmd: String): String {
-        if (cmd.isEmpty()) return errorJson("empty command")
-        val argv = cmd.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    private fun doCommand(argv: List<String>): String {
         if (argv.isEmpty()) return errorJson("empty command")
         return when (argv[0]) {
             "ping" -> JSONObject().put("ok", true).put("pong", true).toString()
@@ -160,8 +158,8 @@ class TermuxBridgeServer @Inject constructor() {
         JSONObject().put("ok", false).put("error", message).toString()
 
     companion object {
-        private const val LISTEN_ADDRESS = "dev.octoshrimpy.quik://listen"
-        private const val TERMUX_PACKAGE = "com.termux"
+        private const val PORT = 18765
+        private const val TOKEN = "quik-tmx-2026x7k"
         private const val NEWLINE = 10
         private const val DEFAULT_LIMIT = 10
         private const val MAX_LIMIT = 100
