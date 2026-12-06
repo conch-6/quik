@@ -131,6 +131,15 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- Termux bridge wake-up: brought up by an explicit broadcast from
+             Termux (same uid via sharedUserId) when the socket is dead. -->
+        <receiver
+            android:name=".receiver.TermuxWakeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="dev.octoshrimpy.quik.action.WAKE_BRIDGE" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".receiver.DefaultSmsChangedReceiver"
             android:exported="true">
