@@ -179,6 +179,25 @@ class MainViewModel @Inject constructor(
             .autoDisposable(view.scope())
             .subscribe()
 
+        // when showAvatars preference changes, reload the list so avatar visibility updates
+        prefs.showAvatars.asObservable()
+            .skip(1)
+            .debounce(400, TimeUnit.MILLISECONDS)
+            .observeOn(AndroidSchedulers.mainThread())
+            .withLatestFrom(state) { _, state ->
+                when (state.page) {
+                    is Inbox -> newState {
+                        copy(page = Inbox(data = conversationRepo.getConversations(prefs.unreadAtTop.get())))
+                    }
+                    is Archived -> newState {
+                        copy(page = Archived(data = conversationRepo.getConversations(prefs.unreadAtTop.get(), true)))
+                    }
+                    else -> Unit
+                }
+            }
+            .autoDisposable(view.scope())
+            .subscribe()
+
         // If the default SMS state changes, reflect it in the State
         view.activityResumedIntent
             .filter { resumed -> resumed }

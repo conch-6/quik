@@ -172,6 +172,8 @@ class SettingsController : QkController<SettingsControllerBinding, SettingsView,
 
         binding.showStt.checkbox?.isChecked = state.showStt
 
+        binding.showAvatars.checkbox?.isChecked = state.showAvatars
+
         binding.unicode.checkbox?.isChecked = state.stripUnicodeEnabled
         binding.mobileOnly.checkbox?.isChecked = state.mobileOnly
 

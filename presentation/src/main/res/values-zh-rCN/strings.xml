@@ -193,6 +193,7 @@
     <string name="settings_automatic_colors_title">自动生成联系人颜色</string>
     <string name="settings_text_size_title">字体大小</string>
     <string name="settings_system_font_title">使用系统字体</string>
+    <string name="settings_show_avatars_title">显示头像</string>
     <string name="settings_auto_emoji_title">自动颜文字</string>
     <string name="settings_notifications_title">通知</string>
     <string name="settings_notifications_o_summary">点击跳转到系统设置</string>
