@@ -1,19 +1,28 @@
 /*
  * Termux bridge server for QUIK.
  *
- * Uses a loopback TCP socket (127.0.0.1) instead of an abstract LocalSocket:
- * Android SELinux forbids two unrelated normal apps from connecting to each
- * other's abstract unix sockets ("Permission denied"), so the Termux:API-style
- * LocalServerSocket cannot work for third-party apps. A TCP socket bound to
- * loopback has no such restriction and stays entirely on-device.
+ * Mirrors Termux:API's primary communication channel exactly:
+ *   - QUIK is signed with the SAME key as Termux and declares the SAME
+ *     android:sharedUserId ("com.termux"), so both apps run as one Linux uid.
+ *   - A resident LocalServerSocket listens on an abstract address. Only peers
+ *     whose uid equals our own uid are accepted -- this is precisely what
+ *     Termux:API's SocketListener does (getPeerCredentials().getUid()).
+ *   - The Termux side connects with socat ABSTRACT-CONNECT, sends one command
+ *     line, and reads the JSON result back on the same connection.
  *
- * Protocol: one command line terminated by '\n'; the JSON result is written
- * back on the same connection and the connection is closed to signal "done".
- * Every command must be prefixed with a shared token: "<token> <command> ..."
+ * Because the earlier "Permission denied" came from a cross-uid SELinux
+ * boundary (untrusted_app_27 -> untrusted_app_25), running both apps under one
+ * uid removes that boundary entirely -- no root, no Termux:API needed.
+ *
+ * Command set: ping / mute / unmute / mute_status / list [n] /
+ *              delete <threadId> <id1,id2,...>
+ * Every command is prefixed with a shared token: "<token> <command> ...".
  */
 package dev.octoshrimpy.quik.receiver
 
 import android.content.Context
+import android.net.LocalServerSocket
+import android.net.LocalSocket
 import dev.octoshrimpy.quik.interactor.DeleteMessages
 import dev.octoshrimpy.quik.model.Message
 import dev.octoshrimpy.quik.util.Preferences
@@ -22,8 +31,6 @@ import io.realm.Sort
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
-import java.net.InetAddress
-import java.net.ServerSocket
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -41,11 +48,13 @@ class TermuxBridgeServer @Inject constructor() {
         val appContext = context.applicationContext
         Thread {
             try {
-                // Bind only to loopback: reachable on-device, never from the network.
-                val server = ServerSocket(PORT, 64, InetAddress.getByName("127.0.0.1"))
-                Timber.i("TermuxBridge listening on 127.0.0.1:$PORT")
+                val server = LocalServerSocket(LISTEN_ADDRESS)
+                // With sharedUserId=com.termux + the Termux signing key, Termux
+                // runs under exactly this uid. Unrelated apps do not.
+                val myUid = appContext.applicationInfo.uid
+                Timber.i("TermuxBridge listening on $LISTEN_ADDRESS (uid=$myUid)")
                 while (!server.isClosed) {
-                    handle(appContext, server.accept())
+                    handle(appContext, myUid, server.accept())
                 }
             } catch (e: Throwable) {
                 Timber.w(e, "TermuxBridge server stopped")
@@ -53,10 +62,15 @@ class TermuxBridgeServer @Inject constructor() {
         }.apply { isDaemon = true }.start()
     }
 
-    private fun handle(context: Context, conn: java.net.Socket) {
+    private fun handle(context: Context, myUid: Int, conn: LocalSocket) {
         try {
             conn.use { c ->
-                val input = c.getInputStream()
+                // Termux:API-style auth: accept only connections from our own uid.
+                if (c.peerCredentials.uid != myUid) {
+                    Timber.w("TermuxBridge rejected uid=${c.peerCredentials.uid}")
+                    return
+                }
+                val input = c.inputStream
                 val out = c.outputStream
 
                 val sb = StringBuilder()
@@ -65,8 +79,7 @@ class TermuxBridgeServer @Inject constructor() {
                     if (b == -1 || b == NEWLINE) break
                     sb.append(b.toChar())
                 }
-                val line = sb.toString().trim()
-                val argv = line.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                val argv = sb.toString().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
                 val result = if (argv.isEmpty() || argv[0] != TOKEN) {
                     errorJson("bad token")
                 } else {
@@ -139,7 +152,6 @@ class TermuxBridgeServer @Inject constructor() {
         if (threadId == null || ids.isEmpty()) {
             return errorJson("usage: delete <threadId> <id1,id2,...>")
         }
-        // execute() is async; block until it finishes so the socket can reply
         val latch = CountDownLatch(1)
         var result = errorJson("delete timeout")
         deleteMessages.execute(DeleteMessages.Params(ids, threadId)) {
@@ -158,7 +170,7 @@ class TermuxBridgeServer @Inject constructor() {
         JSONObject().put("ok", false).put("error", message).toString()
 
     companion object {
-        private const val PORT = 18765
+        private const val LISTEN_ADDRESS = "dev.octoshrimpy.quik://listen"
         private const val TOKEN = "quik-tmx-2026x7k"
         private const val NEWLINE = 10
         private const val DEFAULT_LIMIT = 10
