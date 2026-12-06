@@ -500,6 +500,7 @@ class NotificationManagerImpl @Inject constructor(
                     "Default",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
+                    setShowBadge(true)
                     enableLights(true)
                     lightColor = Color.WHITE
                     enableVibration(true)
@@ -522,6 +523,7 @@ class NotificationManagerImpl @Inject constructor(
                 val title = conversation.getTitle()
                 listOf(
                     NotificationChannel(channelId, title, NotificationManager.IMPORTANCE_HIGH).apply {
+                        setShowBadge(true)
                         enableLights(true)
                         lightColor = Color.WHITE
                         enableVibration(true)
