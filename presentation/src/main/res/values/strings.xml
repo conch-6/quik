@@ -47,6 +47,10 @@
     <string name="main_title_selected">%d selected</string>
     <string name="main_menu_clear">Clear</string>
     <string name="main_menu_select_all">Select all</string>
+    <string name="main_menu_mute">Mute notifications</string>
+    <string name="main_menu_unmute">Unmute notifications</string>
+    <string name="main_muted_toast">Notifications muted</string>
+    <string name="main_unmuted_toast">Notifications unmuted</string>
     <string name="main_menu_archive">Archive</string>
     <string name="main_menu_unarchive">Unarchive</string>
     <string name="main_menu_delete">Delete</string>

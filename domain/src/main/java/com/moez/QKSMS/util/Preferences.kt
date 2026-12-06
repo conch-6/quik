@@ -111,6 +111,8 @@ class Preferences @Inject constructor(
     val systemFont = rxPrefs.getBoolean("systemFont", false)
     val showStt = rxPrefs.getBoolean("showStt", true)
     val showAvatars = rxPrefs.getBoolean("showAvatars", true)
+    // Global in-app mute: incoming SMS/MMS must not raise a system notification
+    val muteAll = rxPrefs.getBoolean("muteAll", false)
     val showSttOffsetX = rxPrefs.getFloat("showSttOffsetX", Float.MIN_VALUE)
     val showSttOffsetY = rxPrefs.getFloat("showSttOffsetY", Float.MIN_VALUE)
     val textSize = rxPrefs.getInteger("textSize", TEXT_SIZE_NORMAL)

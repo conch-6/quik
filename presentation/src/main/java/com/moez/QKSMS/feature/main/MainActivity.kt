@@ -49,6 +49,7 @@ import dev.octoshrimpy.quik.common.androidxcompat.drawerOpen
 import dev.octoshrimpy.quik.common.base.QkThemedActivity
 import dev.octoshrimpy.quik.common.util.extensions.autoScrollToStart
 import dev.octoshrimpy.quik.common.util.extensions.dismissKeyboard
+import dev.octoshrimpy.quik.common.util.extensions.makeToast
 import dev.octoshrimpy.quik.common.util.extensions.resolveThemeColor
 import dev.octoshrimpy.quik.common.util.extensions.scrapViews
 import dev.octoshrimpy.quik.common.util.extensions.setBackgroundTint
@@ -248,6 +249,12 @@ class MainActivity : QkThemedActivity(), MainView {
         binding.toolbarTitle.setVisible(binding.toolbarSearch.visibility != View.VISIBLE)
 
         binding.toolbar.menu.apply {
+            findItem(R.id.mute_toggle)?.apply {
+                setIcon(if (state.muted) R.drawable.ic_notifications_off_white_24dp
+                        else R.drawable.ic_notifications_on_white_24dp)
+                title = getString(if (state.muted) R.string.main_menu_unmute
+                                  else R.string.main_menu_mute)
+            }
             findItem(R.id.select_all)?.isVisible =
                 (conversationsAdapter.itemCount > 1) && selectedConversations != 0
             findItem(R.id.archive)?.isVisible =
@@ -426,6 +433,9 @@ class MainActivity : QkThemedActivity(), MainView {
     override fun toggleSelectAll() = conversationsAdapter.toggleSelectAll()
 
     override fun themeChanged() = binding.recyclerView.scrapViews()
+
+    override fun showMuteToast(muted: Boolean) =
+        makeToast(if (muted) R.string.main_muted_toast else R.string.main_unmuted_toast)
 
     override fun showBlockingDialog(conversations: List<Long>, block: Boolean) {
         blockingDialog.show(this, conversations, block)

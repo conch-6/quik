@@ -373,6 +373,10 @@
     <string name="menu_mms_part_forward">转发</string>
     <string name="menu_mms_part_open">在第三方应用中打开</string>
     <string name="main_menu_select_all">全选</string>
+    <string name="main_menu_mute">静音通知</string>
+    <string name="main_menu_unmute">取消静音</string>
+    <string name="main_muted_toast">已静音，来短信不弹通知</string>
+    <string name="main_unmuted_toast">已取消静音，恢复正常通知</string>
     <string name="main_menu_send_now">立即发送</string>
     <string name="main_menu_edit_message">编辑短信</string>
     <string name="main_menu_rename_conversation">对话重命名</string>

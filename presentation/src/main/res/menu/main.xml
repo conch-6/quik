@@ -21,6 +21,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/mute_toggle"
+        android:icon="@drawable/ic_notifications_on_white_24dp"
+        android:title="@string/main_menu_mute"
+        android:visible="true"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/select_all"
         android:icon="?attr/actionModeSelectAllDrawable"
         android:title="@string/main_menu_select_all"

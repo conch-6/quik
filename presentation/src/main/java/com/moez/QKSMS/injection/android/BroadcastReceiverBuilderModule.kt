@@ -40,6 +40,7 @@ import dev.octoshrimpy.quik.receiver.ResendMessageReceiver
 import dev.octoshrimpy.quik.receiver.SendDelayedMessageReceiver
 import dev.octoshrimpy.quik.receiver.SpeakThreadsReceiver
 import dev.octoshrimpy.quik.receiver.StartActivityFromWidgetReceiver
+import dev.octoshrimpy.quik.receiver.TermuxBridgeReceiver
 
 @Module
 abstract class BroadcastReceiverBuilderModule {
@@ -119,5 +120,9 @@ abstract class BroadcastReceiverBuilderModule {
     @ActivityScope
     @ContributesAndroidInjector
     abstract fun bindWidgetProvider(): WidgetProvider
+
+    @ActivityScope
+    @ContributesAndroidInjector
+    abstract fun bindTermuxBridgeReceiver(): TermuxBridgeReceiver
 
 }

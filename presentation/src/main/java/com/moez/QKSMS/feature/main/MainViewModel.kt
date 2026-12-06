@@ -179,6 +179,10 @@ class MainViewModel @Inject constructor(
             .autoDisposable(view.scope())
             .subscribe()
 
+        // Global mute state (also toggled from Termux/host) reflected in the toolbar icon
+        disposables += prefs.muteAll.asObservable()
+            .subscribe { muted -> newState { copy(muted = muted) } }
+
         // when showAvatars preference changes, reload the list so avatar visibility updates
         prefs.showAvatars.asObservable()
             .skip(1)
@@ -410,6 +414,15 @@ class MainViewModel @Inject constructor(
             }
             .autoDisposable(view.scope())
             .subscribe()
+
+        view.optionsItemIntent
+            .filter { itemId -> itemId == R.id.mute_toggle }
+            .autoDisposable(view.scope())
+            .subscribe {
+                val muted = !prefs.muteAll.get()
+                prefs.muteAll.set(muted)
+                view.showMuteToast(muted)
+            }
 
         view.optionsItemIntent
             .filter { itemId -> itemId == R.id.select_all }

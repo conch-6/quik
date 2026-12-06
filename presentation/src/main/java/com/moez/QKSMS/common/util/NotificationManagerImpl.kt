@@ -129,6 +129,13 @@ class NotificationManagerImpl @Inject constructor(
      * Updates the notification for a particular conversation
      */
     override fun update(threadId: Long) {
+        // Global in-app mute (controllable from Termux/host): suppress all incoming notifications
+        if (prefs.muteAll.get()) {
+            notificationManager.cancel(threadId.toInt())
+            notificationManager.cancel(threadId.toInt() + 100000)
+            return
+        }
+
         // If notifications are disabled, don't do anything
         if (!prefs.notifications(threadId).get()) {
             return
