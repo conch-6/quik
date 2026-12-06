@@ -15,7 +15,8 @@
  * uid removes that boundary entirely -- no root, no Termux:API needed.
  *
  * Command set: ping / mute / unmute / mute_status / list [n] /
- *              delete <threadId> <id1,id2,...>
+ *              delete <threadId> <id1,id2,...> /
+ *              read|unread <threadId,...> / unread_count
  * Every command is prefixed with a shared token: "<token> <command> ...".
  */
 package dev.octoshrimpy.quik.receiver
@@ -24,6 +25,8 @@ import android.content.Context
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import dev.octoshrimpy.quik.interactor.DeleteMessages
+import dev.octoshrimpy.quik.interactor.MarkRead
+import dev.octoshrimpy.quik.interactor.MarkUnread
 import dev.octoshrimpy.quik.model.Message
 import dev.octoshrimpy.quik.util.Preferences
 import io.realm.Realm
@@ -42,6 +45,8 @@ class TermuxBridgeServer @Inject constructor() {
 
     @Inject lateinit var prefs: Preferences
     @Inject lateinit var deleteMessages: DeleteMessages
+    @Inject lateinit var markRead: MarkRead
+    @Inject lateinit var markUnread: MarkUnread
 
     /** Called once from QKApplication.onCreate */
     fun start(context: Context) {
@@ -108,6 +113,9 @@ class TermuxBridgeServer @Inject constructor() {
             "mute_status" -> JSONObject().put("ok", true).put("muted", prefs.muteAll.get()).toString()
             "list" -> listMessages(argv.getOrNull(1)?.toIntOrNull() ?: DEFAULT_LIMIT)
             "delete" -> doDelete(argv)
+            "read" -> doMarkRead(argv, read = true)
+            "unread" -> doMarkRead(argv, read = false)
+            "unread_count" -> unreadCount()
             else -> errorJson("unknown command: ${argv[0]}")
         }
     }
@@ -132,6 +140,7 @@ class TermuxBridgeServer @Inject constructor() {
                 obj.put("number", m.address)
                 obj.put("body", m.body.take(MAX_BODY))
                 obj.put("date", formatter.format(Date(m.date)))
+                obj.put("read", m.read)
                 arr.put(obj)
             }
             realm.close()
@@ -164,6 +173,43 @@ class TermuxBridgeServer @Inject constructor() {
             Thread.currentThread().interrupt()
         }
         return result
+    }
+
+    /** Mark conversations read/unread. Usage: read|unread <threadId,...> */
+    private fun doMarkRead(argv: List<String>, read: Boolean): String {
+        val threadIds = argv.getOrNull(1)
+            ?.split(",")
+            ?.mapNotNull { it.trim().toLongOrNull() }
+            ?: emptyList()
+        if (threadIds.isEmpty()) {
+            return errorJson("usage: ${argv[0]} <threadId,...>")
+        }
+        val latch = CountDownLatch(1)
+        val result = JSONObject()
+        val callback = { result.put("ok", true).put("changed", threadIds.size); latch.countDown() }
+        if (read) markRead.execute(threadIds, callback) else markUnread.execute(threadIds, callback)
+        try {
+            latch.await(10, TimeUnit.SECONDS)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        return if (result.has("ok")) result.toString() else errorJson("mark read/unread timeout")
+    }
+
+    /** Total unread message count (QUIK's own count). */
+    private fun unreadCount(): String {
+        return try {
+            val realm = Realm.getDefaultInstance()
+            val n = realm.where(Message::class.java)
+                .`in`("type", arrayOf(Message.TYPE_SMS, Message.TYPE_MMS))
+                .equalTo("read", false)
+                .count()
+            realm.close()
+            JSONObject().put("ok", true).put("count", n).toString()
+        } catch (e: Throwable) {
+            Timber.w(e, "quik unread_count failed")
+            errorJson("unread_count failed: ${e.message}")
+        }
     }
 
     private fun errorJson(message: String) =
