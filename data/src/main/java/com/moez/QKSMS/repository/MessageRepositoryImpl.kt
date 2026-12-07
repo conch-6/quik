@@ -395,10 +395,17 @@ open class MessageRepositoryImpl @Inject constructor(
                         .findAll()
 
                     realm.executeTransaction {
+                        // Reset read to false for the whole thread so the conversation
+                        // looks like a freshly received message: NotificationManagerImpl
+                        // .update() only posts a notification for unread+unseen messages.
+                        val messages = realm.where(Message::class.java)
+                            .anyOf("threadId", threadIds.toLongArray())
+                            .findAll()
+                        messages.forEach { it.read = false; it.seen = false }
                         conversations.forEach { it.lastMessage?.read = false }
                     }
                 }.run {
-                    telephonyMarkSeenRead(null, false, threadIds)
+                    telephonyMarkSeenRead(false, false, threadIds)
                 }
             }
             ?: 0

@@ -18,18 +18,22 @@
  */
 package dev.octoshrimpy.quik.interactor
 
+import dev.octoshrimpy.quik.manager.NotificationManager
 import dev.octoshrimpy.quik.repository.MessageRepository
 import io.reactivex.Flowable
 import javax.inject.Inject
 
 class MarkUnread @Inject constructor(
     private val messageRepo: MessageRepository,
+    private val notificationManager: NotificationManager,
     private val updateBadge: UpdateBadge
 ) : Interactor<List<Long>>() {
 
     override fun buildObservable(params: List<Long>): Flowable<*> {
         return Flowable.just(params)
             .doOnNext { threadIds -> messageRepo.markUnread(threadIds) }
+            // Re-post the conversation notification exactly like a freshly received SMS.
+            .doOnNext { threadIds -> threadIds.forEach(notificationManager::update) }
             .flatMap { updateBadge.buildObservable(Unit) } // Update the badge
     }
 
