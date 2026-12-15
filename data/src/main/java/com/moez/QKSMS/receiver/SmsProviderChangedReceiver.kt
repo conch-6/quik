@@ -22,6 +22,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dagger.android.AndroidInjection
+import dev.octoshrimpy.quik.debug.DebugLog
 import dev.octoshrimpy.quik.interactor.SyncMessage
 import javax.inject.Inject
 
@@ -43,9 +44,11 @@ class SmsProviderChangedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         AndroidInjection.inject(this, context)
 
+        DebugLog.log("SmsProviderChanged", "uri=${intent.data} action=${intent.action}", stack = true)
         // Sync the message to our realm
         val pendingResult = goAsync()
         syncMessage.execute(SyncMessage.Params(intent.data ?: return)) {
+            DebugLog.log("SmsProviderChanged", "sync DONE uri=${intent.data}")
             pendingResult.finish()
         }
     }

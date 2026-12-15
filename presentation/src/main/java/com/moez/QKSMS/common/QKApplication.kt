@@ -36,6 +36,7 @@ import dagger.android.HasBroadcastReceiverInjector
 import dagger.android.HasServiceInjector
 import dev.octoshrimpy.quik.R
 import dev.octoshrimpy.quik.common.util.FileLoggingTree
+import dev.octoshrimpy.quik.debug.DebugLog
 import dev.octoshrimpy.quik.injection.AppComponentManager
 import dev.octoshrimpy.quik.injection.appComponent
 import dev.octoshrimpy.quik.interactor.SpeakThreads
@@ -108,6 +109,9 @@ class QKApplication : Application(), HasActivityInjector, HasBroadcastReceiverIn
 
         // configure timber logging
         Timber.plant(Timber.DebugTree(), fileLoggingTree)
+
+        // diagnostic: notification-loop investigation
+        DebugLog.init(this)
 
         // configure emoji compatibility with bundled package
         // (bundled library works with no play-services/gsm os versions)

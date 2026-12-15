@@ -38,6 +38,7 @@ import androidx.core.app.TaskStackBuilder
 import androidx.core.content.getSystemService
 import dev.octoshrimpy.quik.R
 import dev.octoshrimpy.quik.common.util.extensions.dpToPx
+import dev.octoshrimpy.quik.debug.DebugLog
 import dev.octoshrimpy.quik.common.util.extensions.fromRecipient
 import dev.octoshrimpy.quik.common.util.extensions.toPerson
 import dev.octoshrimpy.quik.extensions.isImage
@@ -129,8 +130,10 @@ class NotificationManagerImpl @Inject constructor(
      * Updates the notification for a particular conversation
      */
     override fun update(threadId: Long) {
+        DebugLog.log("update", "ENTER threadId=$threadId muteAll=${prefs.muteAll.get()}", stack = true)
         // Global in-app mute (controllable from Termux/host): suppress all incoming notifications
         if (prefs.muteAll.get()) {
+            DebugLog.log("update", "MUTE-BLOCK threadId=$threadId (cancelled, no post)")
             notificationManager.cancel(threadId.toInt())
             notificationManager.cancel(threadId.toInt() + 100000)
             return
@@ -147,9 +150,11 @@ class NotificationManagerImpl @Inject constructor(
         }
 
         val messages = messageRepo.getUnreadUnseenMessages(threadId)
+        DebugLog.log("update", "threadId=$threadId unreadUnseen=${messages.size}")
 
         // If there are no messages to be displayed, make sure that the notification is dismissed
         if (messages.isEmpty()) {
+            DebugLog.log("update", "EMPTY-CANCEL threadId=$threadId")
             notificationManager.cancel(threadId.toInt())
             notificationManager.cancel(threadId.toInt() + 100000)
             return
@@ -391,6 +396,7 @@ class NotificationManagerImpl @Inject constructor(
         }
         val sc = shortcutManager.getOrCreateShortcut(threadId)
         notification.setShortcutInfo(sc)
+        DebugLog.log("update", "POST-NOTIFY threadId=$threadId count=${messages.size} sound=${ringtone}")
         notificationManager.notify(threadId.toInt(), notification.build())
 
         // Wake screen

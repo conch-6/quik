@@ -16,7 +16,7 @@
  *
  * Command set: ping / mute / unmute / mute_status / list [n] /
  *              delete <threadId> <id1,id2,...> /
- *              read|unread <threadId,...> / unread_count
+ *              read|unread <threadId,...> / unread_count / debuglog [clear]
  * Every command is prefixed with a shared token: "<token> <command> ...".
  */
 package dev.octoshrimpy.quik.receiver
@@ -24,6 +24,7 @@ package dev.octoshrimpy.quik.receiver
 import android.content.Context
 import android.net.LocalServerSocket
 import android.net.LocalSocket
+import dev.octoshrimpy.quik.debug.DebugLog
 import dev.octoshrimpy.quik.interactor.DeleteMessages
 import dev.octoshrimpy.quik.interactor.MarkRead
 import dev.octoshrimpy.quik.interactor.MarkUnread
@@ -116,6 +117,14 @@ class TermuxBridgeServer @Inject constructor() {
             "read" -> doMarkRead(argv, read = true)
             "unread" -> doMarkRead(argv, read = false)
             "unread_count" -> unreadCount()
+            "debuglog" -> {
+                if (argv.getOrNull(1) == "clear") {
+                    DebugLog.clear()
+                    JSONObject().put("ok", true).put("cleared", true).toString()
+                } else {
+                    JSONObject().put("ok", true).put("log", DebugLog.readAll()).toString()
+                }
+            }
             else -> errorJson("unknown command: ${argv[0]}")
         }
     }

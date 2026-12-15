@@ -39,6 +39,7 @@ import com.google.android.mms.ContentType
 import com.klinker.android.send_message.SmsManagerFactory
 import dev.octoshrimpy.quik.common.util.extensions.now
 import dev.octoshrimpy.quik.compat.TelephonyCompat
+import dev.octoshrimpy.quik.debug.DebugLog
 import dev.octoshrimpy.quik.extensions.anyOf
 import dev.octoshrimpy.quik.extensions.insertOrUpdate
 import dev.octoshrimpy.quik.extensions.isImage
@@ -405,6 +406,7 @@ open class MessageRepositoryImpl @Inject constructor(
                         conversations.forEach { it.lastMessage?.read = false }
                     }
                 }.run {
+                    DebugLog.log("markUnread", "write native provider READ=0 SEEN=0 threads=$threadIds")
                     telephonyMarkSeenRead(false, false, threadIds)
                 }
             }
