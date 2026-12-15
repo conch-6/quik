@@ -36,7 +36,8 @@ object DebugLog {
             try {
                 val sb = StringBuilder()
                 sb.append(fmt.format(Date())).append(' ').append(TAG).append(' ')
-                    .append(label).append(": ").append(msg).append('\n')
+                    .append('[').append(Thread.currentThread().name).append(']')
+                    .append(' ').append(label).append(": ").append(msg).append('\n')
                 if (stack) {
                     for (e in Thread.currentThread().stackTrace) {
                         val s = e.toString()
