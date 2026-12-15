@@ -18,7 +18,6 @@
  */
 package dev.octoshrimpy.quik.interactor
 
-import dev.octoshrimpy.quik.debug.DebugLog
 import dev.octoshrimpy.quik.manager.NotificationManager
 import dev.octoshrimpy.quik.repository.MessageRepository
 import io.reactivex.Flowable
@@ -32,10 +31,9 @@ class MarkUnread @Inject constructor(
 
     override fun buildObservable(params: List<Long>): Flowable<*> {
         return Flowable.just(params)
-            .doOnNext { threadIds -> DebugLog.log("MarkUnread", "CALL threadIds=$threadIds", stack = true) }
             .doOnNext { threadIds -> messageRepo.markUnread(threadIds) }
             // Re-post the conversation notification exactly like a freshly received SMS.
-            .doOnNext { threadIds -> DebugLog.log("MarkUnread", "after markUnread -> notificationManager.update"); threadIds.forEach(notificationManager::update) }
+            .doOnNext { threadIds -> threadIds.forEach(notificationManager::update) }
             .flatMap { updateBadge.buildObservable(Unit) } // Update the badge
     }
 

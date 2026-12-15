@@ -16,7 +16,7 @@
  *
  * Command set: ping / mute / unmute / mute_status / list [n] /
  *              delete <threadId> <id1,id2,...> /
- *              read|unread <threadId,...> / unread_count / debuglog [clear]
+ *              read|unread <threadId,...> / unread_count
  * Every command is prefixed with a shared token: "<token> <command> ...".
  */
 package dev.octoshrimpy.quik.receiver
@@ -24,7 +24,6 @@ package dev.octoshrimpy.quik.receiver
 import android.content.Context
 import android.net.LocalServerSocket
 import android.net.LocalSocket
-import dev.octoshrimpy.quik.debug.DebugLog
 import dev.octoshrimpy.quik.interactor.DeleteMessages
 import dev.octoshrimpy.quik.interactor.MarkRead
 import dev.octoshrimpy.quik.interactor.MarkUnread
@@ -69,7 +68,6 @@ class TermuxBridgeServer @Inject constructor() {
     }
 
     private fun handle(context: Context, myUid: Int, conn: LocalSocket) {
-        DebugLog.log("BRIDGE", "=== NEW CONNECTION ACCEPTED ===")
         try {
             conn.use { c ->
                 // Termux:API-style auth: accept only connections from our own uid.
@@ -87,13 +85,11 @@ class TermuxBridgeServer @Inject constructor() {
                     sb.append(b.toChar())
                 }
                 val argv = sb.toString().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-                DebugLog.log("BRIDGE", "CMD RECV: $argv")
                 val result = if (argv.isEmpty() || argv[0] != TOKEN) {
                     errorJson("bad token")
                 } else {
                     doCommand(argv.drop(1))
                 }
-                DebugLog.log("BRIDGE", "CMD REPLY: $result")
                 out.write(result.toByteArray(Charsets.UTF_8))
                 out.flush()
             }
@@ -120,14 +116,6 @@ class TermuxBridgeServer @Inject constructor() {
             "read" -> doMarkRead(argv, read = true)
             "unread" -> doMarkRead(argv, read = false)
             "unread_count" -> unreadCount()
-            "debuglog" -> {
-                if (argv.getOrNull(1) == "clear") {
-                    DebugLog.clear()
-                    JSONObject().put("ok", true).put("cleared", true).toString()
-                } else {
-                    JSONObject().put("ok", true).put("log", DebugLog.readAll()).toString()
-                }
-            }
             else -> errorJson("unknown command: ${argv[0]}")
         }
     }
@@ -193,22 +181,17 @@ class TermuxBridgeServer @Inject constructor() {
             ?.split(",")
             ?.mapNotNull { it.trim().toLongOrNull() }
             ?: emptyList()
-        DebugLog.log("BRIDGE", "doMarkRead read=$read threads=$threadIds argv=$argv", stack = true)
         if (threadIds.isEmpty()) {
             return errorJson("usage: ${argv[0]} <threadId,...>")
         }
-        val latch = CountDownLatch(1)
-        val result = JSONObject()
-        val callback = { DebugLog.log("BRIDGE", "execute onComplete read=$read"); result.put("ok", true).put("changed", threadIds.size); latch.countDown() }
-        DebugLog.log("BRIDGE", "calling execute read=$read (${if(read) "markRead" else "markUnread"})")
-        if (read) markRead.execute(threadIds, callback) else markUnread.execute(threadIds, callback)
-        DebugLog.log("BRIDGE", "execute returned read=$read")
-        try {
-            latch.await(10, TimeUnit.SECONDS)
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-        }
-        return if (result.has("ok")) result.toString() else errorJson("mark read/unread timeout")
+        // Reply immediately. execute() schedules the work on the io thread, and
+        // the markUnread interactor posts the notification (sound/vibration) as
+        // part of that work. Waiting for onComplete here used to block until the
+        // badge/widget update finished, which made socat's reply read time out;
+        // the phone script then mistook that for "connection failed" and retried,
+        // re-firing markUnread and ringing again on every retry (notification loop).
+        if (read) markRead.execute(threadIds) else markUnread.execute(threadIds)
+        return JSONObject().put("ok", true).put("changed", threadIds.size).toString()
     }
 
     /** Total unread message count (QUIK's own count). */
